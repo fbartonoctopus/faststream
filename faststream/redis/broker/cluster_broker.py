@@ -226,6 +226,17 @@ class RedisClusterBroker(RedisBroker):
         for h, p in startup_nodes:
             nodes.append(ClusterNode(h, int(p)))
 
-        return {
+        result = {
             k: v for k, v in options.items() if k not in CLUSTER_INCOMPATIBLE_PARAMS
         } | {"startup_nodes": nodes}
+
+        # The standalone broker conveys TLS via a custom ``connection_class``,
+        # but ``CLUSTER_INCOMPATIBLE_PARAMS`` filters ``connection_class`` out.
+        # ``RedisCluster`` accepts ``ssl`` / ``ssl_context`` directly, so
+        # ensure they survive the filter when the security object requests TLS.
+        if security is not None and security.use_ssl:
+            result.setdefault("ssl", True)
+            if security.ssl_context is not None:
+                result.setdefault("ssl_context", security.ssl_context)
+
+        return result

@@ -34,7 +34,9 @@ def _parse_base_security(security: BaseSecurity) -> dict[str, Any]:
             def _connection_arguments(self) -> Any:
                 return {
                     **super()._connection_arguments(),  # type: ignore[misc]
-                    "ssl": self._security.ssl_context,
+                    "ssl": self._security.ssl_context
+                    if self._security.ssl_context is not None
+                    else True,
                 }
 
         return {"connection_class": SSLConnection}

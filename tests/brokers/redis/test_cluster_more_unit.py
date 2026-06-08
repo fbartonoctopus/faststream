@@ -245,6 +245,62 @@ class TestClusterBrokerPing:
         assert result is False
 
 
+class TestClusterBrokerSecurity:
+    """Tests that TLS config from security objects survives CLUSTER_INCOMPATIBLE_PARAMS."""
+
+    def test_base_security_use_ssl_passes_ssl_to_cluster(self) -> None:
+        """BaseSecurity(use_ssl=True) should produce ssl=True in cluster options."""
+        from faststream.security import BaseSecurity
+
+        broker = RedisClusterBroker(
+            url="redis://memorydb.example.com:6379",
+            security=BaseSecurity(use_ssl=True),
+        )
+        opts = broker.config.broker_config.connection._options
+        assert opts.get("ssl") is True
+        assert "connection_class" not in opts, "connection_class should be filtered"
+
+    def test_base_security_explicit_ssl_context_passes_through(self) -> None:
+        """BaseSecurity with an explicit ssl_context should pass ssl_context to cluster."""
+        import ssl
+
+        from faststream.security import BaseSecurity
+
+        ctx = ssl.create_default_context()
+        broker = RedisClusterBroker(
+            url="redis://memorydb.example.com:6379",
+            security=BaseSecurity(ssl_context=ctx),
+        )
+        opts = broker.config.broker_config.connection._options
+        assert opts.get("ssl") is True
+        assert opts.get("ssl_context") is ctx
+        assert "connection_class" not in opts
+
+    def test_sasl_plaintext_with_ssl_passes_ssl_to_cluster(self) -> None:
+        """SASLPlaintext with TLS should produce ssl + credentials in cluster options."""
+        from faststream.security import SASLPlaintext
+
+        broker = RedisClusterBroker(
+            url="redis://memorydb.example.com:6379",
+            security=SASLPlaintext(
+                username="user",
+                password="pass",  # pragma: allowlist secret
+                use_ssl=True,
+            ),
+        )
+        opts = broker.config.broker_config.connection._options
+        assert opts.get("ssl") is True
+        assert opts.get("username") == "user"
+        assert opts.get("password") == "pass"  # pragma: allowlist secret
+        assert "connection_class" not in opts
+
+    def test_no_security_no_ssl(self) -> None:
+        """Without security, no ssl key should appear."""
+        broker = RedisClusterBroker(url="redis://localhost:6379")
+        opts = broker.config.broker_config.connection._options
+        assert "ssl" not in opts
+
+
 class TestRedisBrokerInit:
     """Covers branch paths in __init__."""
 
